@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Visualizador de Manifest DASH</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+      }
+      h1 {
+        color: #333;
+      }
+      .adaptation-set {
+        margin-bottom: 20px;
+        border: 1px solid #ccc;
+        padding: 10px;
+      }
+      .adaptation-set h2 {
+        margin-top: 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        border: 1px solid #ddd;
+        padding: 8px;
+        text-align: left;
+      }
+      th {
+        background-color: #f2f2f2;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Capas de Medias en Manifest</h1>
+    <input type="radio" id="radioUrl" name="source" value="url" checked />
+    <label for="radioUrl">Cargar desde URL</label>
+    <br />
+    <label for="url">URL del Manifest:</label>
+    <input
+      type="text"
+      id="url"
+      size="100"
+      value="https://b42189-p1-h6a-v0-af60wpov-n1-t1d59a4.1.cdn.telefonica.com/_42189/prod/dash/freemd-4058086-md-01_freemd-4058086-mdrm_q1sz2kwsmrugbkq/manifestgen.mpd"
+    />
+    <br /><br />
+    <input type="radio" id="radioFile" name="source" value="file" />
+    <label for="radioFile">Cargar desde archivo local</label>
+    <br />
+    <label for="fileInput">Archivo local del Manifest:</label>
+    <input type="file" id="fileInput" accept=".mpd,.xml" />
+    <button onclick="loadManifest()">Cargar</button>
+    <div id="content"></div>
+
+    <script>
+      function parseAndDisplay(xmlText) {
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+        const contentDiv = document.getElementById("content");
+        contentDiv.innerHTML = "";
+
+        const adaptationSets = xmlDoc.querySelectorAll("AdaptationSet");
+        adaptationSets.forEach((adaptationSet, index) => {
+          const contentType =
+            adaptationSet.getAttribute("contentType") || "Desconocido";
+          const mimeType = adaptationSet.getAttribute("mimeType") || "";
+          const lang = adaptationSet.getAttribute("lang") || "";
+
+          const div = document.createElement("div");
+          div.className = "adaptation-set";
+          div.innerHTML = `<h2>AdaptationSet ${index + 1}: ${contentType} (${mimeType}) ${lang ? " - " + lang : ""}</h2>`;
+
+          const table = document.createElement("table");
+          const thead = document.createElement("thead");
+          thead.innerHTML =
+            "<tr><th>ID</th><th>Bandwidth (bps)</th><th>Width</th><th>Height</th><th>Frame Rate</th><th>Codecs</th></tr>";
+          table.appendChild(thead);
+
+          const tbody = document.createElement("tbody");
+          const representations =
+            adaptationSet.querySelectorAll("Representation");
+          representations.forEach((rep) => {
+            const id = rep.getAttribute("id") || "";
+            const bandwidth = rep.getAttribute("bandwidth") || "";
+            const width = rep.getAttribute("width") || "";
+            const height = rep.getAttribute("height") || "";
+            const frameRate = rep.getAttribute("frameRate") || "";
+            const codecs = rep.getAttribute("codecs") || "";
+
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${id}</td><td>${bandwidth}</td><td>${width}</td><td>${height}</td><td>${frameRate}</td><td>${codecs}</td>`;
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody);
+          div.appendChild(table);
+          contentDiv.appendChild(div);
+        });
+      }
+
+      function loadManifest() {
+        const source = document.querySelector(
+          'input[name="source"]:checked',
+        ).value;
+        document.getElementById("content").innerHTML = "<p>Cargando...</p>";
+        if (source === "url") {
+          const url = document.getElementById("url").value;
+          if (url) {
+            fetch(url)
+              .then((response) => response.text())
+              .then((xmlText) => parseAndDisplay(xmlText))
+              .catch((error) => {
+                document.getElementById("content").innerHTML =
+                  "<p>Error al cargar el manifest: " + error.message + "</p>";
+              });
+          } else {
+            document.getElementById("content").innerHTML =
+              "<p>Por favor, introduce una URL.</p>";
+          }
+        } else {
+          const fileInput = document.getElementById("fileInput");
+          const file = fileInput.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+              const xmlText = e.target.result;
+              parseAndDisplay(xmlText);
+            };
+            reader.readAsText(file);
+          } else {
+            document.getElementById("content").innerHTML =
+              "<p>Por favor, selecciona un archivo local.</p>";
+          }
+        }
+      }
+
+      // Load on page load
+      window.onload = loadManifest;
+    </script>
+  </body>
+</html>
